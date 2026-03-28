@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tool Nhận Xét Học Sinh - Tối Ưu Tốc Độ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3498db; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+    <header class="bg-[#1e40af] text-white text-center py-8 shadow-lg">
+        <h1 class="text-2xl font-bold uppercase tracking-widest">Nhận xét tự động từ kết quả học tập của học sinh</h1>
+        <p class="text-sm mt-2 opacity-80">Trường THPT Tiểu La - Thầy Hải- Nhóm 2 trình bày</p>
+    </header>
+    
+
+    <main class="container mx-auto mt-6 px-4 pb-10">
+        <div class="bg-white rounded-xl shadow-xl p-6">
+            
+            <div class="flex flex-wrap justify-center gap-4 mb-8">
+                <label class="cursor-pointer bg-blue-600 hover:bg-blue-800 text-white font-semibold px-6 py-2.5 rounded-lg shadow transition-all flex items-center">
+                    <span>1. Chọn File Excel</span>
+                    <input type="file" id="uploadExcel" accept=".xlsx, .xls" class="hidden">
+                </label>
+                
+                <button onclick="processComments()" class="bg-blue-600 hover:bg-blue-800 text-white font-semibold px-6 py-2.5 rounded-lg shadow transition-all">
+                    2. Tạo Nhận Xét
+                </button>
+                
+                <button onclick="downloadResult()" class="bg-blue-600 hover:bg-blue-800 text-white font-semibold px-6 py-2.5 rounded-lg shadow transition-all">
+                    3. Lưu & Tải Về
+                </button>
+            </div>
+
+            <div id="statusContainer" class="text-center mb-6 h-6">
+                <div id="loadingIcon" class="hidden"><div class="loader mr-2"></div> <span class="text-blue-600 font-medium">Đang xử lý dữ liệu...</span></div>
+                <div id="statusText" class="text-gray-500 italic">Chưa có file nào được chọn</div>
+            </div>
+
+            <div class="overflow-hidden border border-gray-200 rounded-xl shadow-sm">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-[#1e40af]">
+                        <tr>
+                            <th rowspan="2" class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">STT</th>
+                        
+                           
+                            <th rowspan="2" style="text-align:center" class="px-6 py-4 text-left text-white font-bold uppercase text-xs border-r border-blue-400">Họ và Tên</th>
+                            <th colspan="5"class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">ĐĐGtx</th>
+                            <th rowspan="2" class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">ĐĐGgk</th>
+                            <th rowspan="2"class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">ĐĐGck</th>
+                            
+                            <th rowspan="2"class="px-4 py-4 text-white font-bold uppercase text-xs w-28 border-r border-blue-400">ĐTBmhk</th>
+                            <th rowspan="2"class="px-6 py-4 text-left text-white font-bold uppercase text-xs">Lời Nhận Xét</th>
+                        </tr>
+                        <tr>
+                            
+                            <th class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">TX1</th>
+                            <th class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">TX2</th>
+                            <th class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">TX3</th>
+                            <th class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">TX4</th>
+                            <th class="px-4 py-4 text-white font-bold uppercase text-xs w-16 border-r border-blue-400">TX5</th>
+                            
+                           
+                        </tr>
+                        
+                    </thead>
+                    <tbody id="tableBody" class="bg-white divide-y divide-gray-200">
+                        <tr>
+                            <td colspan="11" class="py-20 text-center text-gray-400 italic font-light">Vui lòng tải file để xem dữ liệu...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let rawData = [];
+
+        // Hàm hiển thị trạng thái
+        const showLoading = (isLoading) => {
+            document.getElementById('loadingIcon').classList.toggle('hidden', !isLoading);
+            document.getElementById('statusText').classList.toggle('hidden', isLoading);
+        };
+
+       
+        
+        document.getElementById('uploadExcel').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            showLoading(true);
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                setTimeout(() => {
+                    try {
+                        const data = new Uint8Array(event.target.result);
+                        const workbook = XLSX.read(data, { type:'array'
+                             
+                           
+                             
+                        });
+                        
+                        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                        let tempData = XLSX.utils.sheet_to_json(sheet,{
+                            header:1
+                        });
+                        const toNumber=(val)=>{
+                            if(val==undefined || val==null || val=='') return '';
+                        return parseFloat(String(val).replace(',', '.'));
+                    };
+                        rawData = tempData.slice(2).filter(row => row && row[0]).map(row=>({
+                             HoTen: row[0] || '',
+    TX1: toNumber(row[1]),
+    TX2:toNumber(row[2]),
+    TX3: toNumber(row[3]),
+    TX4: toNumber(row[4]),
+    TX5: toNumber(row[5]),
+    DDGgk: toNumber(row[6]),
+    DDGck: toNumber(row[7]),
+    DTBmhk: toNumber(row[8]),
+    NhanXet: ''
+}));
+                        
+                        
+   
+                            
+                           
+                        
+                        renderRows(rawData.slice(0, 100)); 
+                        document.getElementById('statusText').innerText = `Đã tải ${rawData.length} học sinh`}
+
+
+                  catch (err) {
+                    console.error(err);
+                        alert("Lỗi định dạng file!");
+                    } finally {
+                        showLoading(false);
+                    }
+                }, 100);
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        
+        
+        function renderRows(data) {
+            const tbody = document.getElementById('tableBody');
+            if (data.length === 0){
+                tbody.innerHTML ='<tr><td colspan="11" class="py-10 text-center"> Không có dữ liệu</td></tr>';
+                return;}
+
+            
+            
+            const html = data.map((item, index) => `
+                <tr class="hover:bg-blue-50 transition-colors">
+                    <td class="px-4 py-3 text-center text-sm text-gray-500">${index + 1}</td>
+                    
+                    <td class="px-6 py-3 text-sm font-semibold text-gray-800">${item.HoTen}</td>
+                     <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.TX1 ?? ""}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.TX2 ?? ""}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.TX3 ??""}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.TX4 ??""}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.TX5 ??""}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.DDGgk}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.DDGck}</td>
+
+                    
+                    <td class="px-4 py-3 text-center text-sm font-bold text-blue-600">${item.DTBmhk}</td>
+                    <td class="px-6 py-3 text-sm italic text-gray-600">${item.NhanXet}</td>
+                </tr>
+                
+                   
+                
+            `).join('');
+            
+            tbody.innerHTML = html;
+        }
+
+        
+        function processComments() {
+            if (rawData.length === 0) { 
+                alert("Chưa có dữ liệu!");
+                return;}
+        
+            showLoading(true);
+
+            setTimeout(() => {
+                rawData = rawData.map(s => {
+                    const score = s.DTBmhk;
+                    let comment = "";
+                    if (score >= 9) comment = "Học tập xuất sắc, tư duy rất tốt.";
+                    else if (score >=8) comment = "Học lực Giỏi, cần phát huy hơn nữa.";
+                    else if (score >= 6.5) comment = "Có cố gắng, kết quả Khá.";
+                    else if (score >= 5) comment = "Đạt mức trung bình, cần tập trung hơn.";
+                    else comment = "Cần nỗ lực nhiều để cải thiện kết quả.";
+                    
+                    return { ...s, NhanXet: comment };
+                });
+
+                renderRows(rawData.slice(0, 100));
+                document.getElementById('statusText').innerText = "Đã tạo nhận xét xong!";
+                showLoading(false);
+            }, 100);
+        }
+
+        
+        function downloadResult() {
+            if (rawData.length === 0) return;
+            const ws = XLSX.utils.json_to_sheet(rawData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "KetQua");
+            XLSX.writeFile(wb, "Nhan_Xet_Hoc_Sinh.xlsx");
+        }
+    </script>
+</body>
+</html>
